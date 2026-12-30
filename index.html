@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="小呆">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>小呆 · AI 遥控</title>
+<style>
+  :root{
+    --bg:#0b1020;--card:#141d36;--card2:#1c2847;--line:#293961;
+    --text:#eef3ff;--muted:#93a6cf;--accent:#3b82f6;--cyan:#2dd4bf;
+    --ok:#22c55e;--warn:#f59e0b;--err:#ef4444;
+    --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;background:radial-gradient(circle at top,#182a54 0%,#0b1020 48%)}
+  header{padding:calc(var(--sat) + 10px) 16px 10px;background:rgba(15,22,42,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line);flex-shrink:0}
+  .h-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{display:flex;align-items:center;gap:8px}
+  .brand-dot{width:10px;height:10px;border-radius:50%;background:var(--err);box-shadow:0 0 8px var(--err);transition:.25s}
+  .brand-dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+  h1{font-size:18px;font-weight:700;letter-spacing:.3px}
+  .conn-tag{font-size:11px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted)}
+  .conn-tag.ok{color:#86efac;border-color:rgba(34,197,94,.4)}
+  main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px calc(var(--sab) + 78px)}
+  .page{display:none;animation:fade .16s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .card{background:rgba(20,29,54,.92);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:14px;font-weight:600;color:#c2d4ff;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .stat{background:rgba(20,29,54,.92);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+  .stat .k{font-size:10px;color:var(--muted);margin-bottom:3px}
+  .stat .v{font-size:13px;font-weight:700;color:var(--text)}
+  .stat .v.on{color:#4ade80}.stat .v.off{color:#f87171}.stat .v.lock{color:#fbbf24}
+  textarea,input[type=text],input[type=password],select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#0c1326;color:var(--text);font-size:15px;outline:none;font-family:inherit}
+  textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+  textarea{resize:none;min-height:82px;line-height:1.45}
+  .btn-row{display:flex;gap:8px;margin-top:10px}
+  button{border:none;font-family:inherit;cursor:pointer;transition:transform .08s,opacity .15s,background .15s,border-color .15s}
+  button:active{transform:scale(.96)}
+  .btn-pri{flex:1;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;font-size:14px;font-weight:600}
+  .btn-sec{flex:1;padding:12px 14px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-weight:600}
+  .btn-danger{padding:6px 12px;border-radius:999px;background:rgba(239,68,68,.18);border:1px solid rgba(239,68,68,.5);color:#fca5a5;font-size:12px;font-weight:600}
+  .btn-danger.locked{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.5);color:#86efac}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .qbtn{padding:11px 4px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:12px;font-weight:500;text-align:center}
+  .log-list{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto}
+  .log-item{background:#0c1326;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+  .log-item .t{font-size:10px;color:var(--muted);margin-bottom:3px;display:flex;justify-content:space-between}
+  .log-item.ok{border-left:3px solid var(--ok)}
+  .log-item.err{border-left:3px solid var(--err)}
+  .chat-box{min-height:260px;max-height:calc(100vh - 285px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 0}
+  .bubble{max-width:85%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+  .bubble.user{align-self:flex-end;background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;border-bottom-right-radius:5px}
+  .bubble.bot{align-self:flex-start;background:var(--card2);border:1px solid var(--line);border-bottom-left-radius:5px}
+  .bmeta{font-size:10px;color:var(--muted);margin-top:5px}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+  .chip{flex:0 0 auto;padding:6px 11px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:#cbd9ff;font-size:12px}
+  .chat-bar{display:flex;gap:8px;margin-top:8px}
+  .chat-bar input{flex:1;padding:11px 13px;border-radius:999px;border:1px solid var(--line);background:#0c1326;color:var(--text);font-size:15px}
+  .chat-bar button{padding:0 18px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;font-weight:600;font-size:14px}
+
+  /* ===== WLED-Inspired Mood Light Studio ===== */
+  .lamp-hero{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .lamp-left{display:flex;align-items:center;gap:12px}
+  .lamp-orb{width:54px;height:54px;border-radius:50%;background:#38bdf8;box-shadow:0 0 28px rgba(56,189,248,.65),inset 0 -8px 14px rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.35);transition:background .25s,box-shadow .25s,opacity .25s}
+  .lamp-orb.off{background:#232b42!important;box-shadow:none!important;opacity:.6}
+  .lamp-info .title{font-size:16px;font-weight:700}
+  .lamp-info .sub{font-size:12px;color:var(--muted);margin-top:2px;font-family:ui-monospace,Menlo,monospace}
+  .pwr-btn{padding:10px 18px;border-radius:999px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(34,197,94,.3)}
+  .pwr-btn.off{background:var(--card2);border:1px solid var(--line);color:var(--muted);box-shadow:none}
+  .seg{display:flex;background:#0c1326;border:1px solid var(--line);border-radius:12px;padding:3px;gap:4px;margin-bottom:12px}
+  .seg button{flex:1;padding:7px 8px;border-radius:9px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+  .seg button.active{background:var(--card2);color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .dot-sm{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.45);display:inline-block}
+  .wheel-wrap{position:relative;width:216px;height:216px;margin:0 auto 12px;touch-action:none}
+  #colorWheel{width:216px;height:216px;border-radius:50%;display:block;box-shadow:0 8px 26px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.08)}
+  .wheel-cursor{position:absolute;width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 8px rgba(0,0,0,.85);transform:translate(-50%,-50%);pointer-events:none;left:50%;top:50%}
+  .kelvin-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+  .kbtn{padding:7px 4px;border-radius:10px;border:1px solid rgba(255,255,255,.12);font-size:11px;font-weight:600;color:#111;text-align:center}
+  .swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  .sw{height:30px;border-radius:10px;border:1.5px solid rgba(255,255,255,.18)}
+  .slider-row{margin-bottom:12px}
+  .slider-row:last-child{margin-bottom:0}
+  .slider-hdr{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .slider-hdr b{color:var(--text);font-family:ui-monospace,Menlo,monospace}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:999px;background:#0c1326;border:1px solid var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);border:2px solid var(--accent)}
+  .fx-btn{padding:10px 6px;border-radius:13px;background:var(--card2);border:1px solid var(--line);color:#d7e4ff;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .fx-btn .e{font-size:17px;line-height:1.1}
+  .fx-btn.active{background:linear-gradient(135deg,rgba(37,99,235,.42),rgba(8,145,178,.42));border-color:#60a5fa;color:#fff;box-shadow:0 0 12px rgba(59,130,246,.32)}
+  .scene-btn{padding:11px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.15);color:#fff;font-size:13px;font-weight:700;text-align:left;text-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;justify-content:space-between;align-items:center}
+  .preset-wrap{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+  .pchip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:12px}
+  .pchip .del{color:#f87171;font-weight:700;padding-left:2px;font-size:14px;line-height:1}
+  .tbtn{padding:8px 4px;border-radius:10px;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:600}
+  .tbtn.active{background:rgba(45,212,191,.18);border-color:var(--cyan);color:#99f6e4}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.55;margin-top:6px}
+  nav{position:fixed;bottom:0;left:0;right:0;padding:8px 8px calc(var(--sab) + 8px);background:rgba(13,20,39,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);display:flex;gap:4px;z-index:50}
+  .tab{flex:1;background:transparent;color:var(--muted);padding:5px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600}
+  .tab .ico{font-size:19px;line-height:1.1}
+  .tab.active{color:#60a5fa;background:rgba(59,130,246,.12)}
+  .toast{position:fixed;top:calc(var(--sat) + 64px);left:50%;transform:translateX(-50%);background:#1f2f58;border:1px solid var(--accent);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;display:none;z-index:99;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <div class="h-top">
+    <div class="brand">
+      <div class="brand-dot" id="devDot"></div>
+      <h1>小呆遥控</h1>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button onclick="forceUpdateApp()" title="检查更新" style="width:28px;height:28px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:13px;display:flex;align-items:center;justify-content:center;padding:0">🔄</button>
+      <span class="conn-tag" id="connTag">未连接 MQTT</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- TAB 1: 控电脑 -->
+  <section class="page active" id="pg-pc">
+    <div class="stats">
+      <div class="stat"><div class="k">小呆</div><div class="v off" id="stDev">离线</div></div>
+      <div class="stat"><div class="k">电脑</div><div class="v off" id="stPc">离线</div></div>
+      <div class="stat"><div class="k">温度</div><div class="v" id="stTemp">-</div></div>
+      <div class="stat"><div class="k">灯效</div><div class="v" id="stMood">-</div></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>发给 Codex（支持中文）</span>
+        <button class="btn-danger" id="lockBtn" onclick="toggleLock()">锁定电脑</button>
+      </h2>
+      <textarea id="codexText" placeholder="输入想让 Codex 做的事，例如：帮我检查项目报错并修复..."></textarea>
+      <div class="btn-row">
+        <button class="btn-pri" onclick="sendCodex('codex ')">发给 Codex</button>
+        <button class="btn-sec" onclick="sendCodex('输入 ')">当前窗口输入</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>快捷操作</h2>
+      <div class="grid4">
+        <button class="qbtn" onclick="sendRemote('窗口')">查看窗口</button>
+        <button class="qbtn" onclick="sendRemote('电脑状态')">电脑状态</button>
+        <button class="qbtn" onclick="sendRemote('防锁屏')">防锁屏</button>
+        <button class="qbtn" onclick="sendRemote('按键 enter')">回车</button>
+        <button class="qbtn" onclick="sendRemote('按键 ctrl+c')">Ctrl+C</button>
+        <button class="qbtn" onclick="sendRemote('弹窗 小呆向你问好！')">弹窗</button>
+        <button class="qbtn" onclick="sendRemote('锁屏')">锁屏</button>
+        <button class="qbtn" onclick="sendRemote('帮助')">帮助</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>执行回执 <button class="chip" style="padding:2px 8px;font-size:11px" onclick="clearLogs()">清空</button></h2>
+      <div class="log-list" id="logList">
+        <div class="log-item"><div class="t"><span>提示</span></div>连上小呆后，在这里发出的每条电脑指令都会实时显示结果。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 聊小呆 -->
+  <section class="page" id="pg-chat">
+    <div class="chips">
+      <button class="chip" onclick="sendChat('硬件体检')">硬件体检</button>
+      <button class="chip" onclick="sendChat('开启彩虹灯效')">彩虹灯效</button>
+      <button class="chip" onclick="sendChat('闪烁三下')">闪烁三下</button>
+      <button class="chip" onclick="sendChat('蓝色呼吸')">蓝色呼吸</button>
+      <button class="chip" onclick="sendChat('关灯')">关灯</button>
+      <button class="chip" onclick="clearChat()">清空记忆</button>
+    </div>
+    <div class="chat-box" id="chatBox"></div>
+    <div class="chat-bar">
+      <input id="chatInput" placeholder="跟小呆聊天..." onkeydown="if(event.key==='Enter')sendChat()">
+      <button onclick="sendChat()">发送</button>
+    </div>
+  </section>
+
+  <!-- TAB 3: WLED 风格情绪灯工作室 -->
+  <section class="page" id="pg-led">
+    <div class="card">
+      <div class="lamp-hero">
+        <div class="lamp-left">
+          <div class="lamp-orb" id="lampOrb"></div>
+          <div class="lamp-info">
+            <div class="title" id="fxNameTxt">待机呼吸</div>
+            <div class="sub" id="hexTxt">#38BDF8 · 亮度 40</div>
+          </div>
+        </div>
+        <button class="pwr-btn" id="pwrBtn" onclick="togglePower()">开灯中</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="seg">
+        <button id="segC1" class="active" onclick="setActiveSlot(1)"><span class="dot-sm" id="dotC1"></span>主色</button>
+        <button id="segC2" onclick="setActiveSlot(2)"><span class="dot-sm" id="dotC2"></span>副色（双色渐变）</button>
+      </div>
+      <div class="wheel-wrap">
+        <canvas id="colorWheel" width="432" height="432"></canvas>
+        <div class="wheel-cursor" id="wheelCursor"></div>
+      </div>
+      <div class="kelvin-row">
+        <button class="kbtn" style="background:#ffb46b" onclick="pickSwatch(255,180,107)">暖白 2700K</button>
+        <button class="kbtn" style="background:#ffd4a1" onclick="pickSwatch(255,212,161)">柔和 3500K</button>
+        <button class="kbtn" style="background:#fff1e0" onclick="pickSwatch(255,241,224)">自然 5000K</button>
+        <button class="kbtn" style="background:#dbeafe" onclick="pickSwatch(219,234,254)">冷白 6500K</button>
+      </div>
+      <div class="swatches">
+        <button class="sw" style="background:#ef4444" onclick="pickSwatch(255,28,28)"></button>
+        <button class="sw" style="background:#f97316" onclick="pickSwatch(255,115,0)"></button>
+        <button class="sw" style="background:#facc15" onclick="pickSwatch(255,205,0)"></button>
+        <button class="sw" style="background:#22c55e" onclick="pickSwatch(20,255,80)"></button>
+        <button class="sw" style="background:#06b6d4" onclick="pickSwatch(0,210,255)"></button>
+        <button class="sw" style="background:#3b82f6" onclick="pickSwatch(25,95,255)"></button>
+        <button class="sw" style="background:#a855f7" onclick="pickSwatch(180,45,255)"></button>
+        <button class="sw" style="background:#ec4899" onclick="pickSwatch(255,40,150)"></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="slider-row">
+        <div class="slider-hdr"><span>亮度 (Gamma 2.2 顺滑调光)</span><b id="briLbl">40</b></div>
+        <input type="range" id="briRange" min="5" max="180" value="40" oninput="onBriInput(this.value)" onchange="sendLedNow({brightness:parseInt(this.value,10)})">
+      </div>
+      <div class="slider-row">
+        <div class="slider-hdr"><span>动画速度</span><b id="spdLbl">50%</b></div>
+        <input type="range" id="spdRange" min="1" max="100" value="50" oninput="onSpdInput(this.value)" onchange="sendLedNow({speed:parseInt(this.value,10)})">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>WLED 特效库 <span style="font-size:11px;color:var(--muted);font-weight:500">14 种动态光效</span></h2>
+      <div class="grid3" id="fxGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>氛围场景 &amp; 我的预设 <button class="chip" style="padding:3px 9px;font-size:11px" onclick="saveMyPreset()">+ 存为预设</button></h2>
+      <div class="grid2">
+        <button class="scene-btn" style="background:linear-gradient(135deg,#1d4ed8,#0891b2)" onclick="applyScene('专注学习','solid',215,235,255,56,189,248,110,40)"><span>专注学习</span><span>📚</span></button>
+        <button class="scene-btn" style="background:linear-gradient(135deg,#b45309,#d97706)" onclick="applyScene('温馨夜灯','breathe',255,155,55,255,95,20,28,28)"><span>温馨夜灯</span><span>🌙</span></button>
+        <button class="scene-btn" style="background:linear-gradient(135deg,#be185d,#0284c7)" onclick="applyScene('赛博电竞','cyberpunk',255,0,150,0,240,255,85,68)"><span>赛博电竞</span><span>🎮</span></button>
+        <button class="scene-btn" style="background:linear-gradient(135deg,#9a3412,#ea580c)" onclick="applyScene('浪漫烛光','candle',255,130,20,255,70,10,60,55)"><span>浪漫烛光</span><span>🕯️</span></button>
+      </div>
+      <div class="preset-wrap" id="myPresets"></div>
+    </div>
+
+    <div class="card">
+      <h2>睡眠定时关灯 <span id="sleepTxt" style="font-size:11px;color:var(--cyan);font-weight:600">未开启</span></h2>
+      <div class="grid4" style="grid-template-columns:repeat(5,1fr)">
+        <button class="tbtn" onclick="setSleep(0)">关闭</button>
+        <button class="tbtn" onclick="setSleep(5)">5分</button>
+        <button class="tbtn" onclick="setSleep(15)">15分</button>
+        <button class="tbtn" onclick="setSleep(30)">30分</button>
+        <button class="tbtn" onclick="setSleep(60)">60分</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>硬件引脚</h2>
+      <select id="pinSel" onchange="sendLedNow({pin:parseInt(this.value,10)})">
+        <option value="48">GPIO 48（默认新版 S3-N16R8）</option>
+        <option value="38">GPIO 38（部分兼容板）</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- TAB 4: 设置 -->
+  <section class="page" id="pg-set">
+    <div class="card">
+      <h2>配对连接（EMQX 实时 MQTT）</h2>
+      <div class="field"><label>WSS 服务器地址</label><input type="text" id="cfgBroker" value="wss://broker.emqx.io:8084/mqtt"></div>
+      <div class="field"><label>频道前缀 (Topic Prefix)</label><input type="text" id="cfgPrefix" placeholder="xiaodai/xxxxxxxxxx"></div>
+      <div class="field"><label>安全口令 (App Secret)</label><input type="password" id="cfgSecret" placeholder="12位配对口令"></div>
+      <div class="btn-row">
+        <button class="btn-pri" onclick="savePair()">保存并重连</button>
+        <button class="btn-sec" onclick="copyPairLink()">复制配对链接</button>
+      </div>
+      <div class="hint">
+        首次打开带有 <code>#p=...&amp;s=...</code> 参数的一键配对链接时会自动保存并连接。<br>
+        在 iPhone Safari 点底部分享按钮 → <b>添加到主屏幕</b>，即可像独立 App 一样全屏使用，永不掉签！
+      </div>
+    </div>
+    <div class="card">
+      <h2>版本与更新 <span style="font-size:11px;color:var(--muted);font-weight:500">v2.1</span></h2>
+      <button class="btn-sec" style="width:100%" onclick="forceUpdateApp()">🔄 检查更新 / 强制刷新 (v2.1)</button>
+      <div class="hint">更新后点此按钮即可原地拉取最新界面，无需重新添加到桌面，所有配对和预设均会保留。</div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="tab active" onclick="goTab('pc',this)"><span class="ico">💻</span><span>控电脑</span></button>
+  <button class="tab" onclick="goTab('chat',this)"><span class="ico">💬</span><span>聊小呆</span></button>
+  <button class="tab" onclick="goTab('led',this)"><span class="ico">💡</span><span>情绪灯</span></button>
+  <button class="tab" onclick="goTab('set',this)"><span class="ico">⚙️</span><span>设置</span></button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== Pure-JS WebSocket MQTT 3.1.1 Client =====================
+class MiniMQTT {
+  constructor(url, onMsg, onState) {
+    this.url = url; this.onMsg = onMsg; this.onState = onState;
+    this.ws = null; this.pingTimer = null; this.reconnectTimer = null;
+    this.closedByUser = false; this.pid = 1;
+    this.enc = new TextEncoder(); this.dec = new TextDecoder(); this.subs = [];
+  }
+  _encStr(s) {
+    const b = this.enc.encode(s);
+    const out = new Uint8Array(2 + b.length);
+    out[0] = (b.length >> 8) & 0xff; out[1] = b.length & 0xff;
+    out.set(b, 2); return out;
+  }
+  _encLen(len) {
+    const out = [];
+    do { let d = len % 128; len = Math.floor(len / 128); if (len > 0) d |= 0x80; out.push(d); } while (len > 0);
+    return out;
+  }
+  _pkt(headerByte, parts) {
+    let total = 0; for (const p of parts) total += p.length;
+    const rl = this._encLen(total);
+    const buf = new Uint8Array(1 + rl.length + total);
+    buf[0] = headerByte; buf.set(rl, 1);
+    let pos = 1 + rl.length; for (const p of parts) { buf.set(p, pos); pos += p.length; }
+    return buf;
+  }
+  connect(subs) { this.subs = subs || []; this.closedByUser = false; this._open(); }
+  _open() {
+    this._clearTimers();
+    try { if (this.ws) this.ws.close(); } catch (e) {}
+    this.onState('connecting');
+    try { this.ws = new WebSocket(this.url, ['mqtt']); this.ws.binaryType = 'arraybuffer'; }
+    catch (e) { this._scheduleReconnect(); return; }
+    this.ws.onopen = () => {
+      const cid = 'xd-ios-' + Math.random().toString(16).slice(2, 10);
+      const vh = new Uint8Array([0x00,0x04,0x4d,0x51,0x54,0x54,0x04,0x02,0x00,0x1e]);
+      this.ws.send(this._pkt(0x10, [vh, this._encStr(cid)]));
+    };
+    this.ws.onmessage = (ev) => this._handleData(new Uint8Array(ev.data));
+    this.ws.onerror = () => {};
+    this.ws.onclose = () => {
+      this._clearTimers(); this.onState('offline');
+      if (!this.closedByUser) this._scheduleReconnect();
+    };
+  }
+  _handleData(buf) {
+    let off = 0;
+    while (off < buf.length) {
+      const hdr = buf[off++];
+      let mult = 1, rem = 0, d = 0;
+      do { if (off >= buf.length) return; d = buf[off++]; rem += (d & 0x7f) * mult; mult *= 128; } while ((d & 0x80) !== 0);
+      const body = buf.subarray(off, off + rem); off += rem;
+      const ptype = hdr & 0xf0;
+      if (ptype === 0x20) {
+        if (body[1] === 0) {
+          this.onState('online');
+          for (const t of this.subs) this.subscribe(t);
+          this.pingTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === 1) this.ws.send(new Uint8Array([0xc0, 0x00]));
+          }, 20000);
+        } else { this.ws.close(); }
+      } else if (ptype === 0x30) {
+        const tlen = (body[0] << 8) | body[1];
+        const topic = this.dec.decode(body.subarray(2, 2 + tlen));
+        let pos = 2 + tlen;
+        if (((hdr >> 1) & 0x03) > 0) pos += 2;
+        this.onMsg(topic, this.dec.decode(body.subarray(pos)));
+      }
+    }
+  }
+  subscribe(topic) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    this.pid = (this.pid + 1) & 0xffff || 1;
+    this.ws.send(this._pkt(0x82, [new Uint8Array([(this.pid >> 8) & 0xff, this.pid & 0xff]), this._encStr(topic), new Uint8Array([0])]));
+  }
+  publish(topic, text) {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    this.ws.send(this._pkt(0x30, [this._encStr(topic), this.enc.encode(text)]));
+    return true;
+  }
+  _clearTimers() {
+    if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
+    if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+  }
+  _scheduleReconnect() {
+    if (this.reconnectTimer) return;
+    this.reconnectTimer = setTimeout(() => { this.reconnectTimer = null; this._open(); }, 3000);
+  }
+  close() { this.closedByUser = true; this._clearTimers(); try { if (this.ws) this.ws.close(); } catch (e) {} }
+}
+
+// ===================== Constants & Effects =====================
+const EFFECTS = [
+  {id:'solid',     name:'纯色常亮', ico:'☀️'},
+  {id:'breathe',   name:'柔和呼吸', ico:'🫧'},
+  {id:'dual_fade', name:'双色渐变', ico:'🎭'},
+  {id:'rainbow',   name:'彩虹流光', ico:'🌈'},
+  {id:'candle',    name:'烛光摇曳', ico:'🕯️'},
+  {id:'heartbeat', name:'心跳脉冲', ico:'💓'},
+  {id:'aurora',    name:'极光氛围', ico:'🌌'},
+  {id:'cyberpunk', name:'赛博霓虹', ico:'⚡'},
+  {id:'sunset',    name:'日落暖阳', ico:'🌅'},
+  {id:'ocean',     name:'深海波浪', ico:'🌊'},
+  {id:'police',    name:'警灯双闪', ico:'🚨'},
+  {id:'strobe',    name:'节拍频闪', ico:'✨'},
+  {id:'sos',       name:'SOS 闪烁', ico:'🆘'},
+  {id:'blink',     name:'闪烁提醒', ico:'🔔'},
+  {id:'idle',      name:'待机呼吸', ico:'🤖'}
+];
+const FX_MAP = {};
+EFFECTS.forEach(e => FX_MAP[e.id] = e.name);
+
+const DEFAULT_BROKER = 'wss://broker.emqx.io:8084/mqtt';
+let cfg = { broker: DEFAULT_BROKER, prefix: '', secret: '' };
+let mqtt = null;
+let curLocked = false;
+let reqCounter = 0;
+
+let ledState = {
+  power: true, mood: 'idle',
+  r: 56, g: 189, b: 248,
+  r2: 168, g2: 85, b2: 247,
+  brightness: 40, speed: 50, pin: 48, sleepRemainSec: 0
+};
+let activeSlot = 1; // 1 = primary, 2 = secondary
+let dragging = false;
+let lastThrottle = 0;
+
+function hex(r, g, b) {
+  return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = 'none', 2200);
+}
+function goTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('pg-' + name).classList.add('active');
+}
+
+// ===================== Color Wheel Canvas (HSV) =====================
+function drawColorWheel() {
+  const cvs = document.getElementById('colorWheel');
+  const ctx = cvs.getContext('2d');
+  const w = cvs.width, h = cvs.height, cx = w / 2, cy = h / 2, rad = w / 2 - 2;
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x - cx, dy = y - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > rad) continue;
+      const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+      const sat = dist / rad;
+      const [r, g, b] = hsvToRgb(hue, sat, 1);
+      const idx = (y * w + x) * 4;
+      data[idx] = r; data[idx+1] = g; data[idx+2] = b; data[idx+3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function hsvToRgb(h, s, v) {
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  let r=0, g=0, b=0;
+  if (h < 60) { r=c; g=x; }
+  else if (h < 120) { r=x; g=c; }
+  else if (h < 180) { g=c; b=x; }
+  else if (h < 240) { g=x; b=c; }
+  else if (h < 300) { r=x; b=c; }
+  else { r=c; b=x; }
+  return [Math.round((r+m)*255), Math.round((g+m)*255), Math.round((b+m)*255)];
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+  }
+  const s = max === 0 ? 0 : d / max;
+  return [h, s, max];
+}
+function updateWheelCursorFromRgb(r, g, b) {
+  const [h, s] = rgbToHsv(r, g, b);
+  const rad = 107 * s;
+  const ang = h * Math.PI / 180;
+  const cur = document.getElementById('wheelCursor');
+  cur.style.left = (108 + Math.cos(ang) * rad) + 'px';
+  cur.style.top = (108 + Math.sin(ang) * rad) + 'px';
+  cur.style.background = hex(r, g, b);
+}
+function handleWheelPoint(clientX, clientY, forceSend) {
+  const cvs = document.getElementById('colorWheel');
+  const rect = cvs.getBoundingClientRect();
+  let dx = clientX - (rect.left + rect.width / 2);
+  let dy = clientY - (rect.top + rect.height / 2);
+  const maxR = rect.width / 2 - 2;
+  const dist = Math.min(maxR, Math.sqrt(dx * dx + dy * dy));
+  const ang = Math.atan2(dy, dx);
+  const hue = (ang * 180 / Math.PI + 360) % 360;
+  const sat = dist / maxR;
+  const [r, g, b] = hsvToRgb(hue, sat, 1);
+
+  if (activeSlot === 1) { ledState.r = r; ledState.g = g; ledState.b = b; }
+  else { ledState.r2 = r; ledState.g2 = g; ledState.b2 = b; }
+  ledState.power = true;
+  renderLedUi();
+
+  const now = Date.now();
+  if (forceSend || now - lastThrottle >= 120) {
+    lastThrottle = now;
+    const payload = activeSlot === 1 ? { r, g, b, power: true } : { r2: r, g2: g, b2: b, power: true };
+    if (activeSlot === 2 && ledState.mood !== 'dual_fade') {
+      payload.mode = 'dual_fade'; ledState.mood = 'dual_fade';
+    }
+    sendLedNow(payload);
+  }
+}
+function bindWheel() {
+  const wrap = document.querySelector('.wheel-wrap');
+  wrap.addEventListener('touchstart', (e) => {
+    e.preventDefault(); dragging = true;
+    const t = e.touches[0]; handleWheelPoint(t.clientX, t.clientY, true);
+  }, { passive: false });
+  wrap.addEventListener('touchmove', (e) => {
+    e.preventDefault(); if (!dragging) return;
+    const t = e.touches[0]; handleWheelPoint(t.clientX, t.clientY, false);
+  }, { passive: false });
+  wrap.addEventListener('touchend', () => { dragging = false; });
+  wrap.addEventListener('mousedown', (e) => {
+    dragging = true; handleWheelPoint(e.clientX, e.clientY, true);
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return; handleWheelPoint(e.clientX, e.clientY, false);
+  });
+  window.addEventListener('mouseup', () => { dragging = false; });
+}
+
+// ===================== Lighting UI Actions =====================
+function buildFxGrid() {
+  const grid = document.getElementById('fxGrid');
+  grid.innerHTML = '';
+  EFFECTS.forEach(fx => {
+    const b = document.createElement('button');
+    b.className = 'fx-btn'; b.dataset.fx = fx.id;
+    b.innerHTML = `<span class="e">${fx.ico}</span><span>${fx.name}</span>`;
+    b.onclick = () => {
+      ledState.mood = fx.id; ledState.power = true;
+      renderLedUi();
+      sendLedNow({ mode: fx.id, power: true });
+    };
+    grid.appendChild(b);
+  });
+}
+function renderLedUi() {
+  const orb = document.getElementById('lampOrb');
+  const pwr = document.getElementById('pwrBtn');
+  const c1Hex = hex(ledState.r, ledState.g, ledState.b);
+  const c2Hex = hex(ledState.r2, ledState.g2, ledState.b2);
+  document.getElementById('dotC1').style.background = c1Hex;
+  document.getElementById('dotC2').style.background = c2Hex;
+  document.getElementById('fxNameTxt').textContent = FX_MAP[ledState.mood] || ledState.mood;
+  document.getElementById('hexTxt').textContent = `${c1Hex} · 亮度 ${ledState.brightness}`;
+  document.getElementById('briLbl').textContent = ledState.brightness;
+  document.getElementById('spdLbl').textContent = ledState.speed + '%';
+  if (!dragging) {
+    document.getElementById('briRange').value = ledState.brightness;
+    document.getElementById('spdRange').value = ledState.speed;
+    const ac = activeSlot === 1 ? [ledState.r, ledState.g, ledState.b] : [ledState.r2, ledState.g2, ledState.b];
+    updateWheelCursorFromRgb(ac[0], ac[1], ac[2]);
+  }
+  document.getElementById('pinSel').value = String(ledState.pin);
+
+  if (ledState.power && ledState.mood !== 'off') {
+    orb.classList.remove('off');
+    if (ledState.mood === 'rainbow') {
+      orb.style.background = 'conic-gradient(#ff004c,#ff9900,#ffee00,#00ff88,#00ccff,#7c3aed,#ff004c)';
+      orb.style.boxShadow = '0 0 26px rgba(139,92,246,.7)';
+    } else if (ledState.mood === 'dual_fade' || ledState.mood === 'cyberpunk') {
+      orb.style.background = `linear-gradient(135deg,${c1Hex},${c2Hex})`;
+      orb.style.boxShadow = `0 0 26px ${c1Hex}99`;
+    } else {
+      orb.style.background = c1Hex;
+      orb.style.boxShadow = `0 0 28px ${c1Hex}aa, inset 0 -8px 14px rgba(0,0,0,.22)`;
+    }
+    pwr.textContent = '已开启'; pwr.className = 'pwr-btn';
+  } else {
+    orb.classList.add('off');
+    pwr.textContent = '已关闭'; pwr.className = 'pwr-btn off';
+  }
+
+  document.querySelectorAll('.fx-btn').forEach(btn => {
+    btn.classList.toggle('active', ledState.power && btn.dataset.fx === ledState.mood);
+  });
+
+  const rem = ledState.sleepRemainSec || 0;
+  document.getElementById('sleepTxt').textContent = rem > 0 ? `剩余 ${Math.ceil(rem / 60)} 分钟` : '未开启';
+}
+function setActiveSlot(slot) {
+  activeSlot = slot;
+  document.getElementById('segC1').classList.toggle('active', slot === 1);
+  document.getElementById('segC2').classList.toggle('active', slot === 2);
+  renderLedUi();
+}
+function pickSwatch(r, g, b) {
+  if (activeSlot === 1) { ledState.r = r; ledState.g = g; ledState.b = b; }
+  else { ledState.r2 = r; ledState.g2 = g; ledState.b2 = b; }
+  ledState.power = true;
+  if (activeSlot === 1 && (ledState.mood === 'off' || ledState.mood === 'idle')) ledState.mood = 'solid';
+  if (activeSlot === 2) ledState.mood = 'dual_fade';
+  renderLedUi();
+  const payload = activeSlot === 1 ? { r, g, b, mode: ledState.mood, power: true } : { r2: r, g2: g, b2: b, mode: 'dual_fade', power: true };
+  sendLedNow(payload);
+}
+function togglePower() {
+  ledState.power = !ledState.power;
+  renderLedUi();
+  sendLedNow({ power: ledState.power });
+}
+function onBriInput(val) {
+  ledState.brightness = parseInt(val, 10);
+  document.getElementById('briLbl').textContent = val;
+  document.getElementById('hexTxt').textContent = `${hex(ledState.r, ledState.g, ledState.b)} · 亮度 ${val}`;
+  const now = Date.now();
+  if (now - lastThrottle >= 120) { lastThrottle = now; sendLedNow({ brightness: ledState.brightness }); }
+}
+function onSpdInput(val) {
+  ledState.speed = parseInt(val, 10);
+  document.getElementById('spdLbl').textContent = val + '%';
+  const now = Date.now();
+  if (now - lastThrottle >= 120) { lastThrottle = now; sendLedNow({ speed: ledState.speed }); }
+}
+function setSleep(min) {
+  ledState.sleepRemainSec = min * 60;
+  renderLedUi();
+  sendLedNow({ sleepMin: min });
+  toast(min > 0 ? `已设置 ${min} 分钟后渐暗关灯` : '已取消睡眠定时');
+}
+function applyScene(name, mode, r, g, b, r2, g2, b2, bri, spd) {
+  Object.assign(ledState, { power: true, mood: mode, r, g, b, r2, g2, b2, brightness: bri, speed: spd });
+  renderLedUi();
+  sendLedNow({ mode, r, g, b, r2, g2, b2, brightness: bri, speed: spd, power: true });
+  toast(`已切换场景：${name}`);
+}
+function sendLedNow(obj) {
+  sendCmd(Object.assign({ action: 'led' }, obj));
+}
+
+// Custom presets in localStorage
+function getPresets() {
+  try { return JSON.parse(localStorage.getItem('xiaodai_led_presets') || '[]'); } catch (e) { return []; }
+}
+function saveMyPreset() {
+  const name = prompt('给当前灯效预设起个名字：', FX_MAP[ledState.mood] || '我的灯效');
+  if (!name || !name.trim()) return;
+  const list = getPresets();
+  list.push({
+    name: name.trim().slice(0, 12),
+    mode: ledState.mood, r: ledState.r, g: ledState.g, b: ledState.b,
+    r2: ledState.r2, g2: ledState.g2, b2: ledState.b2,
+    brightness: ledState.brightness, speed: ledState.speed
+  });
+  localStorage.setItem('xiaodai_led_presets', JSON.stringify(list));
+  renderMyPresets();
+  toast('已保存预设');
+}
+function renderMyPresets() {
+  const wrap = document.getElementById('myPresets');
+  const list = getPresets();
+  wrap.innerHTML = '';
+  list.forEach((p, idx) => {
+    const el = document.createElement('div');
+    el.className = 'pchip';
+    const dot = document.createElement('span');
+    dot.className = 'dot-sm'; dot.style.background = hex(p.r, p.g, p.b);
+    const label = document.createElement('span');
+    label.textContent = p.name;
+    label.onclick = () => applyScene(p.name, p.mode, p.r, p.g, p.b, p.r2, p.g2, p.b2, p.brightness, p.speed);
+    const del = document.createElement('span');
+    del.className = 'del'; del.textContent = '×';
+    del.onclick = (e) => {
+      e.stopPropagation();
+      const nl = getPresets(); nl.splice(idx, 1);
+      localStorage.setItem('xiaodai_led_presets', JSON.stringify(nl));
+      renderMyPresets();
+    };
+    el.appendChild(dot); el.appendChild(label); el.appendChild(del);
+    wrap.appendChild(el);
+  });
+}
+
+// ===================== Pairing, MQTT & Other Tabs =====================
+function loadCfg() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('xiaodai_cfg') || '{}');
+    if (saved.broker) cfg.broker = saved.broker;
+    if (saved.prefix) cfg.prefix = saved.prefix;
+    if (saved.secret) cfg.secret = saved.secret;
+  } catch (e) {}
+  if (location.hash && location.hash.length > 2) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    let updated = false;
+    if (params.get('p')) { cfg.prefix = params.get('p').replace(/^\/+|\/+$/g, ''); updated = true; }
+    if (params.get('s')) { cfg.secret = params.get('s'); updated = true; }
+    if (params.get('b')) { cfg.broker = params.get('b'); updated = true; }
+    if (updated) {
+      localStorage.setItem('xiaodai_cfg', JSON.stringify(cfg));
+      history.replaceState(null, '', location.pathname + location.search);
+      toast('已完成一键配对！');
+    }
+  }
+  document.getElementById('cfgBroker').value = cfg.broker;
+  document.getElementById('cfgPrefix').value = cfg.prefix;
+  document.getElementById('cfgSecret').value = cfg.secret;
+}
+function savePair() {
+  cfg.broker = document.getElementById('cfgBroker').value.trim() || DEFAULT_BROKER;
+  cfg.prefix = document.getElementById('cfgPrefix').value.trim().replace(/^\/+|\/+$/g, '');
+  cfg.secret = document.getElementById('cfgSecret').value.trim();
+  localStorage.setItem('xiaodai_cfg', JSON.stringify(cfg));
+  toast('已保存，正在连接...');
+  startMqtt();
+}
+function copyPairLink() {
+  if (!cfg.prefix || !cfg.secret) { toast('请先填写频道前缀和口令'); return; }
+  const url = `${location.origin}${location.pathname}#p=${encodeURIComponent(cfg.prefix)}&s=${encodeURIComponent(cfg.secret)}`;
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('已复制一键配对链接'));
+  else prompt('复制以下配对链接：', url);
+}
+function startMqtt() {
+  if (mqtt) { mqtt.close(); mqtt = null; }
+  if (!cfg.prefix || !cfg.secret) { document.getElementById('connTag').textContent = '待配对'; return; }
+  mqtt = new MiniMQTT(cfg.broker, onMqttMsg, onMqttState);
+  mqtt.connect([`${cfg.prefix}/status`, `${cfg.prefix}/reply`]);
+}
+function onMqttState(state) {
+  const tag = document.getElementById('connTag');
+  if (state === 'online') {
+    tag.textContent = 'MQTT 已连接'; tag.className = 'conn-tag ok';
+    sendCmd({ action: 'status' });
+  } else if (state === 'connecting') {
+    tag.textContent = '连接中...'; tag.className = 'conn-tag';
+  } else {
+    tag.textContent = '已断开 · 重连中'; tag.className = 'conn-tag';
+    document.getElementById('devDot').className = 'brand-dot';
+    document.getElementById('stDev').textContent = '离线';
+    document.getElementById('stDev').className = 'v off';
+  }
+}
+function onMqttMsg(topic, payload) {
+  let d;
+  try { d = JSON.parse(payload); } catch (e) { return; }
+  if (topic.endsWith('/status')) {
+    const devOn = !!d.online;
+    document.getElementById('devDot').className = devOn ? 'brand-dot on' : 'brand-dot';
+    document.getElementById('stDev').textContent = devOn ? '在线' : '离线';
+    document.getElementById('stDev').className = devOn ? 'v on' : 'v off';
+    if (!devOn) return;
+    const pcOn = !!d.pcOnline;
+    document.getElementById('stPc').textContent = d.remoteLocked ? '已锁' : (pcOn ? '在线' : '离线');
+    document.getElementById('stPc').className = d.remoteLocked ? 'v lock' : (pcOn ? 'v on' : 'v off');
+    document.getElementById('stTemp').textContent = (typeof d.tempC === 'number' ? d.tempC.toFixed(0) : '-') + '°C';
+    document.getElementById('stMood').textContent = FX_MAP[d.mood] || d.mood || '-';
+    curLocked = !!d.remoteLocked;
+    const lb = document.getElementById('lockBtn');
+    lb.textContent = curLocked ? '解锁电脑' : '锁定电脑';
+    lb.className = curLocked ? 'btn-danger locked' : 'btn-danger';
+
+    if (!dragging) {
+      if (typeof d.ledPower === 'boolean') ledState.power = d.ledPower;
+      if (d.mood) ledState.mood = d.mood;
+      if (typeof d.ledR === 'number') ledState.r = d.ledR;
+      if (typeof d.ledG === 'number') ledState.g = d.ledG;
+      if (typeof d.ledB === 'number') ledState.b = d.ledB;
+      if (typeof d.ledR2 === 'number') ledState.r2 = d.ledR2;
+      if (typeof d.ledG2 === 'number') ledState.g2 = d.ledG2;
+      if (typeof d.ledB2 === 'number') ledState.b2 = d.ledB2;
+      if (typeof d.ledSpeed === 'number') ledState.speed = d.ledSpeed;
+      if (d.rgbPin) ledState.pin = d.rgbPin;
+      if (typeof d.rgbBrightness === 'number') ledState.brightness = d.rgbBrightness;
+      if (typeof d.sleepRemainSec === 'number') ledState.sleepRemainSec = d.sleepRemainSec;
+      renderLedUi();
+    }
+  } else if (topic.endsWith('/reply')) {
+    if (d.kind === 'chat') {
+      const meta = (d.usedCloudApi ? '云端AI' : '本地演示') + (d.emotion ? ` · ${d.emotion}` : '') + (d.actionDesc ? ` · ${d.actionDesc}` : '');
+      addBubble('bot', d.reply || '(空)', meta);
+    } else if (d.kind === 'remote') {
+      addLog(!!d.ok, d.reply || '');
+    } else if (d.kind === 'lock') {
+      toast(d.reply || '完成');
+    }
+  }
+}
+function sendCmd(obj) {
+  if (!mqtt) { toast('请先完成配对'); return false; }
+  reqCounter++;
+  const payload = Object.assign({ secret: cfg.secret, reqId: 'r' + reqCounter + '-' + Date.now() }, obj);
+  const ok = mqtt.publish(`${cfg.prefix}/cmd`, JSON.stringify(payload));
+  if (!ok) toast('尚未连上 MQTT');
+  return ok;
+}
+function addLog(ok, text) {
+  const box = document.getElementById('logList');
+  const item = document.createElement('div');
+  item.className = 'log-item ' + (ok ? 'ok' : 'err');
+  const t = new Date().toTimeString().slice(0, 8);
+  item.innerHTML = `<div class="t"><span>${ok ? '执行成功' : '提示/失败'}</span><span>${t}</span></div>`;
+  const body = document.createElement('div'); body.textContent = text;
+  item.appendChild(body); box.prepend(item);
+}
+function clearLogs() { document.getElementById('logList').innerHTML = ''; }
+function sendCodex(prefix) {
+  const el = document.getElementById('codexText');
+  const text = el.value.trim();
+  if (!text) { toast('请输入内容'); return; }
+  if (sendRemote(prefix + text)) el.value = '';
+}
+function sendRemote(text) {
+  const ok = sendCmd({ action: 'remote', text });
+  if (ok) addLog(true, `已发送: ${text}`);
+  return ok;
+}
+function toggleLock() { sendCmd({ action: 'lock', locked: !curLocked }); }
+function addBubble(role, text, meta) {
+  const box = document.getElementById('chatBox');
+  const d = document.createElement('div'); d.className = 'bubble ' + role; d.textContent = text;
+  if (meta) { const m = document.createElement('div'); m.className = 'bmeta'; m.textContent = meta; d.appendChild(m); }
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+function sendChat(preset) {
+  const inp = document.getElementById('chatInput');
+  const text = (preset !== undefined ? preset : inp.value).trim();
+  if (!text) return;
+  if (preset === undefined) inp.value = '';
+  addBubble('user', text);
+  sendCmd({ action: 'chat', text });
+}
+function clearChat() {
+  document.getElementById('chatBox').innerHTML = '';
+  sendCmd({ action: 'chat_clear' });
+  addBubble('bot', '记忆已清空，重新开始聊吧！', '系统');
+}
+
+async function forceUpdateApp() {
+  toast('正在拉取最新版本...');
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.update().catch(() => {})));
+    }
+  } catch (e) {}
+  location.reload();
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+buildFxGrid();
+drawColorWheel();
+bindWheel();
+renderMyPresets();
+renderLedUi();
+addBubble('bot', '嗨！我是小呆。发句话聊聊，或者切到「情绪灯」体验全新 WLED 调色盘和 14 种特效！', '已就绪');
+loadCfg();
+startMqtt();
+</script>
+</body>
+</html>
